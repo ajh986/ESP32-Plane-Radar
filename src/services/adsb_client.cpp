@@ -16,7 +16,8 @@
 namespace services::adsb {
 
 namespace {
-
+constexpr char kRouteApiBase[] =
+    "https://api.adsbdb.com/v0/callsign/";
 constexpr char kApiBase[] = "https://opendata.adsb.fi/api/v3/lat/";
 constexpr float kKmPerNm = 1.852f;
 constexpr int kConnectTimeoutMs = 5000;  // TLS handshake needs room
