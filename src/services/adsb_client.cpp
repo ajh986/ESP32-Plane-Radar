@@ -84,6 +84,20 @@ struct RouteCacheEntry {
 
 RouteCacheEntry routeCache[kRouteCacheSize] = {};
 size_t nextRouteCacheSlot = 0;
+// Find a previously cached flight route
+RouteCacheEntry* findCachedRoute(const char* callsign) {
+  if (callsign == nullptr || callsign[0] == '\0') {
+    return nullptr;
+  }
+
+  for (size_t i = 0; i < kRouteCacheSize; ++i) {
+    if (strcmp(routeCache[i].callsign, callsign) == 0) {
+      return &routeCache[i];
+    }
+  }
+
+  return nullptr;
+}
 constexpr char kApiBase[] = "https://opendata.adsb.fi/api/v3/lat/";
 constexpr float kKmPerNm = 1.852f;
 constexpr int kConnectTimeoutMs = 5000;  // TLS handshake needs room
