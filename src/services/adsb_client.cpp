@@ -98,6 +98,62 @@ RouteCacheEntry* findCachedRoute(const char* callsign) {
 
   return nullptr;
 }
+
+// Retrieve a flight route, using cached information when available
+bool getCachedFlightRoute(const char* callsign, char* route,
+                          size_t routeSize) {
+  if (route == nullptr || routeSize == 0) {
+    return false;
+  }
+
+  route[0] = '\0';
+
+  if (callsign == nullptr || callsign[0] == '\0') {
+    return false;
+  }
+
+  const unsigned long now = millis();
+
+  RouteCacheEntry* entry = findCachedRoute(callsign);
+
+  if (entry != nullptr) {
+    const unsigned long cacheTime =
+        entry->valid ? 21600000UL : 1800000UL;
+
+    if (now - entry->lastLookup < cacheTime) {
+      if (entry->valid) {
+        snprintf(route, routeSize, "%s", entry->route);
+      }
+      return entry->valid;
+    }
+  }
+
+  char newRoute[12] = {};
+  const bool success =
+      lookupFlightRoute(callsign, newRoute, sizeof(newRoute));
+
+  if (entry == nullptr) {
+    entry = &routeCache[nextRouteCacheSlot];
+    nextRouteCacheSlot =
+        (nextRouteCacheSlot + 1) % kRouteCacheSize;
+  }
+
+  snprintf(entry->callsign, sizeof(entry->callsign),
+           "%s", callsign);
+
+  entry->lastLookup = millis();
+  entry->valid = success;
+
+  if (success) {
+    snprintf(entry->route, sizeof(entry->route),
+             "%s", newRoute);
+    snprintf(route, routeSize, "%s", newRoute);
+  } else {
+    entry->route[0] = '\0';
+  }
+
+  return success;
+}
 constexpr char kApiBase[] = "https://opendata.adsb.fi/api/v3/lat/";
 constexpr float kKmPerNm = 1.852f;
 constexpr int kConnectTimeoutMs = 5000;  // TLS handshake needs room
