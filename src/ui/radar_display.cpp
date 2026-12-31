@@ -456,12 +456,15 @@ int measureTagBlockWidth(const services::adsb::Aircraft& plane) {
       max_w = w;
     }
   }
-  if (plane.type[0] != '\0') {
-    const int w = s_draw->textWidth(plane.type);
-    if (w > max_w) {
-      max_w = w;
-    }
+  if (plane.route[0] != '\0' || plane.type[0] != '\0') {
+  const char* text =
+      plane.route[0] != '\0' ? plane.route : plane.type;
+
+  const int w = s_draw->textWidth(text);
+  if (w > max_w) {
+    max_w = w;
   }
+}
   if (plane.alt[0] != '\0') {
     const int w = s_draw->textWidth(plane.alt);
     if (w > max_w) {
@@ -502,10 +505,13 @@ void drawAircraftTag(int x, int y, const services::adsb::Aircraft& plane) {
   }
   ly += line_h;
 
-  if (plane.type[0] != '\0') {
-    s_draw->setTextColor(radar::kColorTagType, radar::kColorBackground);
-    s_draw->drawString(plane.type, anchor_x, ly);
-  }
+  if (plane.route[0] != '\0') {
+  s_draw->setTextColor(radar::kColorTagType, radar::kColorBackground);
+  s_draw->drawString(plane.route, anchor_x, ly);
+} else if (plane.type[0] != '\0') {
+  s_draw->setTextColor(radar::kColorTagType, radar::kColorBackground);
+  s_draw->drawString(plane.type, anchor_x, ly);
+}
   ly += line_h;
 
   if (plane.alt[0] != '\0') {
