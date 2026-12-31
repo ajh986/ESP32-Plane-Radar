@@ -610,7 +610,21 @@ void drawAircraft() {
     const int x = items[d].x;
     const int y = items[d].y;
     
-    drawHeadingTriangle(x, y, planes[i].nose_deg, radar::kColorAircraft);
+   // Give each aircraft a different colour
+const uint16_t aircraftColours[] = {
+    0x07E0,  // Green
+    0x07FF,  // Cyan
+    0x001F,  // Blue
+    0xF800,  // Red
+    0xFFE0,  // Yellow
+    0xF81F,  // Magenta
+    0xFD20,  // Orange
+    0xFFFF   // White
+};
+
+const uint16_t colour = aircraftColours[i % 8];
+
+drawHeadingTriangle(x, y, planes[i].nose_deg, colour);
   }
   for (size_t d = 0; d < draw_count; ++d) {
     const size_t i = items[d].index;
