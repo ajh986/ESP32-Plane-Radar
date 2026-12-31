@@ -355,25 +355,65 @@ void noseTip(int cx, int cy, float heading_deg, int* tip_x, int* tip_y) {
 }
 
 void drawHeadingTriangle(int cx, int cy, float heading_deg, uint16_t color) {
-  constexpr float kDegToRad = 0.01745329252f;
-  const float rad = heading_deg * kDegToRad;
-  const float sin_h = sinf(rad);
-  const float cos_h = cosf(rad);
+  const float rad = heading_deg * 0.01745329252f;
 
-  int tip_x = 0;
-  int tip_y = 0;
-  noseTip(cx, cy, heading_deg, &tip_x, &tip_y);
+  const float dx = sinf(rad);
+  const float dy = -cosf(rad);
 
-  const int base_x =
-      cx - static_cast<int>(lroundf(sin_h * static_cast<float>(radar::kAircraftTailLenPx)));
-  const int base_y =
-      cy + static_cast<int>(lroundf(cos_h * static_cast<float>(radar::kAircraftTailLenPx)));
+  const float px = -dy;
+  const float py = dx;
 
-  const int wing_x = static_cast<int>(lroundf(cos_h * radar::kAircraftTailHalfPx));
-  const int wing_y = static_cast<int>(lroundf(sin_h * radar::kAircraftTailHalfPx));
+  // TechTalkies aircraft silhouette at 70% scale
+  constexpr float SCALE = 0.70f;
 
-  s_draw->fillTriangle(tip_x, tip_y, base_x + wing_x, base_y + wing_y,
-                       base_x - wing_x, base_y - wing_y, color);
+  constexpr float BODY_FRONT = 8.0f * SCALE;
+  constexpr float BODY_REAR = 6.0f * SCALE;
+  constexpr float WING_SPAN = 8.0f * SCALE;
+  constexpr float WING_SWEEP = 4.0f * SCALE;
+
+  const float noseX = cx + dx * BODY_FRONT;
+  const float noseY = cy + dy * BODY_FRONT;
+
+  const float tailX = cx - dx * BODY_REAR;
+  const float tailY = cy - dy * BODY_REAR;
+
+  // Fuselage
+  for (int i = -1; i <= 1; i++) {
+    s_draw->drawLine(
+        static_cast<int>(lroundf(noseX + px * i)),
+        static_cast<int>(lroundf(noseY + py * i)),
+        static_cast<int>(lroundf(tailX + px * i)),
+        static_cast<int>(lroundf(tailY + py * i)),
+        color);
+  }
+
+  // Rounded nose and tail
+  s_draw->fillCircle(
+      static_cast<int>(lroundf(noseX)),
+      static_cast<int>(lroundf(noseY)), 1, color);
+
+  s_draw->fillCircle(
+      static_cast<int>(lroundf(tailX)),
+      static_cast<int>(lroundf(tailY)), 1, color);
+
+  // Swept wings
+  const float wingX = cx + dx * 2.5f * SCALE;
+  const float wingY = cy + dy * 2.5f * SCALE;
+
+  const float leftX = wingX + px * WING_SPAN - dx * WING_SWEEP;
+  const float leftY = wingY + py * WING_SPAN - dy * WING_SWEEP;
+
+  const float rightX = wingX - px * WING_SPAN - dx * WING_SWEEP;
+  const float rightY = wingY - py * WING_SPAN - dy * WING_SWEEP;
+
+  s_draw->fillTriangle(
+      static_cast<int>(lroundf(wingX)),
+      static_cast<int>(lroundf(wingY)),
+      static_cast<int>(lroundf(leftX)),
+      static_cast<int>(lroundf(leftY)),
+      static_cast<int>(lroundf(rightX)),
+      static_cast<int>(lroundf(rightY)),
+      color);
 }
 
 void drawSpeedVector(int cx, int cy, float heading_deg, float track_deg,
@@ -569,8 +609,7 @@ void drawAircraft() {
     const size_t i = items[d].index;
     const int x = items[d].x;
     const int y = items[d].y;
-    drawSpeedVector(x, y, planes[i].nose_deg, planes[i].track_deg,
-                    planes[i].gs_knots, radar::kColorTrackVector);
+    
     drawHeadingTriangle(x, y, planes[i].nose_deg, radar::kColorAircraft);
   }
   for (size_t d = 0; d < draw_count; ++d) {
