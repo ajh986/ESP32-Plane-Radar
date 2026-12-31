@@ -72,6 +72,18 @@ bool lookupFlightRoute(const char* callsign, char* route, size_t routeSize) {
 http.end();
 return true;
 }
+// Cache flight routes to avoid repeated ADSBdb requests
+constexpr size_t kRouteCacheSize = 32;
+
+struct RouteCacheEntry {
+  char callsign[9] = {};
+  char route[12] = {};
+  unsigned long lastLookup = 0;
+  bool valid = false;
+};
+
+RouteCacheEntry routeCache[kRouteCacheSize] = {};
+size_t nextRouteCacheSlot = 0;
 constexpr char kApiBase[] = "https://opendata.adsb.fi/api/v3/lat/";
 constexpr float kKmPerNm = 1.852f;
 constexpr int kConnectTimeoutMs = 5000;  // TLS handshake needs room
