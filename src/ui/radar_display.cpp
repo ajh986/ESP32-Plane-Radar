@@ -364,7 +364,7 @@ void drawHeadingTriangle(int cx, int cy, float heading_deg, uint16_t color) {
   const float py = dx;
 
   // TechTalkies aircraft silhouette at 70% scale
-  constexpr float SCALE = 0.70f;
+  constexpr float SCALE = 1.00f;
 
   constexpr float BODY_FRONT = 8.0f * SCALE;
   constexpr float BODY_REAR = 6.0f * SCALE;
