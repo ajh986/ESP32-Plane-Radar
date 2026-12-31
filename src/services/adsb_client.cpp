@@ -18,6 +18,60 @@ namespace services::adsb {
 namespace {
 constexpr char kRouteApiBase[] =
     "https://api.adsbdb.com/v0/callsign/";
+bool lookupFlightRoute(const char* callsign, char* route, size_t routeSize) {
+  if (routeSize == 0) return false;
+  route[0] = '\0';
+
+  if (callsign == nullptr || callsign[0] == '\0') {
+    return false;
+  }
+
+  WiFiClientSecure client;
+  client.setInsecure();
+
+  HTTPClient http;
+
+  String url = String(kRouteApiBase) + callsign;
+
+  if (!http.begin(client, url)) {
+    return false;
+  }
+
+  http.setTimeout(3000);
+
+  const int code = http.GET();
+
+  if (code != HTTP_CODE_OK) {
+    http.end();
+    return false;
+  }
+
+  JsonDocument doc;
+  const DeserializationError error =
+      deserializeJson(doc, http.getStream());
+
+  if (error) {
+    http.end();
+    return false;
+  }
+
+  const char* origin =
+      doc["response"]["flightroute"]["origin"]["iata_code"];
+
+  const char* destination =
+      doc["response"]["flightroute"]["destination"]["iata_code"];
+
+  if (!origin || !destination ||
+    strlen(origin) != 3 || strlen(destination) != 3) {
+  http.end();
+  return false;
+}
+
+  snprintf(route, routeSize, "%s-%s", origin, destination);
+
+http.end();
+return true;
+}
 constexpr char kApiBase[] = "https://opendata.adsb.fi/api/v3/lat/";
 constexpr float kKmPerNm = 1.852f;
 constexpr int kConnectTimeoutMs = 5000;  // TLS handshake needs room
