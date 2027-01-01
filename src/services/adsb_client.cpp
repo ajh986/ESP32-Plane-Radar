@@ -37,7 +37,7 @@ bool lookupFlightRoute(const char* callsign, char* route, size_t routeSize) {
     return false;
   }
 
-  http.setTimeout(3000);
+  http.setTimeout(5000);
 
   const int code = http.GET();
 
@@ -118,7 +118,7 @@ bool getCachedFlightRoute(const char* callsign, char* route,
 
   if (entry != nullptr) {
     const unsigned long cacheTime =
-        entry->valid ? 21600000UL : 1800000UL;
+        entry->valid ? 21600000UL : 120000UL;
 
     if (now - entry->lastLookup < cacheTime) {
       if (entry->valid) {
@@ -551,7 +551,7 @@ RouteCacheEntry* cached = findCachedRoute(parsed[i].callsign);
 
 if (cached != nullptr) {
   const unsigned long cacheTime =
-      cached->valid ? 21600000UL : 1800000UL;
+      cached->valid ? 21600000UL : 120000UL;
 
   if (millis() - cached->lastLookup < cacheTime) {
     continue;
