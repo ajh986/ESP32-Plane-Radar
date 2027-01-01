@@ -64,6 +64,18 @@ void adsbFetchTask(void*) {
   }
 }
 
+// Independent background task for flight route lookups
+void routeLookupTask(void*) {
+  for (;;) {
+    if (WiFi.status() == WL_CONNECTED) {
+      services::adsb::processRouteLookup();
+    }
+
+    // Check for another missing route every 2 seconds
+    vTaskDelay(pdMS_TO_TICKS(2000));
+  }
+}
+
 }  // namespace
 
 void setup() {
@@ -88,6 +100,15 @@ void setup() {
   // Start the background ADS-B fetch (pinned to core 0, away from the render
   // loop on core 1). It checks Wi-Fi state each cycle.
   xTaskCreatePinnedToCore(adsbFetchTask, "adsb", 16384, nullptr, 1, nullptr, 0);
+  // Start independent flight route lookup task
+xTaskCreatePinnedToCore(
+    routeLookupTask,
+    "routes",
+    12288,
+    nullptr,
+    1,
+    nullptr,
+    0); 
 }
 
 void loop() {
