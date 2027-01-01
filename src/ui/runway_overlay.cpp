@@ -255,13 +255,7 @@ void drawAirportLabel(lgfx::LGFXBase& gfx,
   int lx = 0;
   int ly = 0;
   offsetLabelFromCenter(ax, ay, &lx, &ly);
-  const char* label = ap.ident;
-
-if (strcmp(ap.ident, "EGNX") == 0) {
-  label = "EMA";
-}
-
-drawBoldRunwayLabel(gfx, label, lx, ly);
+drawBoldRunwayLabel(gfx, ap.ident, lx, ly);
 }
 
 }  // namespace
