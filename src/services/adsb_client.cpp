@@ -544,5 +544,63 @@ if (cached != nullptr && cached->valid) {
   Serial.printf("adsb: %u aircraft\n", static_cast<unsigned>(n));
   return true;
 }
+// Process one missing flight route independently of ADS-B updates
+void processRouteLookup() {
+  if (WiFi.status() != WL_CONNECTED) {
+    return;
+  }
 
+  char callsign[9] = {};
+
+  // Copy the aircraft list safely
+  Aircraft planes[kMaxAircraft];
+  unsigned long updateTime = 0;
+
+  const size_t count =
+      snapshotAircraft(planes, kMaxAircraft, &updateTime);
+
+  // Find one aircraft needing a route lookup
+  for (size_t i = 0; i < count; ++i) {
+    if (planes[i].callsign[0] == '\0') {
+      continue;
+    }
+
+    RouteCacheEntry* cached =
+        findCachedRoute(planes[i].callsign);
+
+    if (cached != nullptr) {
+      const unsigned long cacheTime =
+          cached->valid ? 21600000UL : 120000UL;
+
+      if (millis() - cached->lastLookup < cacheTime) {
+        continue;
+      }
+    }
+
+    snprintf(callsign, sizeof(callsign),
+             "%s", planes[i].callsign);
+
+    char route[12] = {};
+
+    getCachedFlightRoute(callsign, route, sizeof(route));
+
+    // Update matching aircraft in the shared buffer
+    if (route[0] != '\0' && s_mutex != nullptr) {
+      xSemaphoreTake(s_mutex, portMAX_DELAY);
+
+      for (size_t j = 0; j < s_aircraft_count; ++j) {
+        if (strcmp(s_aircraft[j].callsign, callsign) == 0) {
+          snprintf(s_aircraft[j].route,
+                   sizeof(s_aircraft[j].route),
+                   "%s", route);
+        }
+      }
+
+      xSemaphoreGive(s_mutex);
+    }
+
+    // Process only one route per call
+    break;
+  }
+}
 }  // namespace services::adsb
