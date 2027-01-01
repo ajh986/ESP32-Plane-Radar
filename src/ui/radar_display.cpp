@@ -514,10 +514,10 @@ void drawAircraftTag(int x, int y, const services::adsb::Aircraft& plane) {
 }
   ly += line_h;
 
-  if (plane.alt[0] != '\0') {
-    s_draw->setTextColor(radar::kColorTagAltitude, radar::kColorBackground);
-    s_draw->drawString(plane.alt, anchor_x, ly);
-  }
+  if (plane.route[0] == '\0' && plane.alt[0] != '\0') {
+  s_draw->setTextColor(radar::kColorTagAltitude, radar::kColorBackground);
+  s_draw->drawString(plane.alt, anchor_x, ly);
+}
 }
 
 struct AircraftDrawItem {
