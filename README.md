@@ -1,209 +1,160 @@
-# Plane Radar
+# ESP32 Plane Radar | Multicolour Aircraft & Helicopter Edition
 
-<img width="800" height="450" alt="plane-radar" src="https://github.com/user-attachments/assets/716d0992-dab8-47ba-8f1a-2aec7f607419" />
+![Plane Radar](https://github.com/user-attachments/assets/716d0992-dab8-47ba-8f1a-2aec7f607419)
 
-**3D printed case (STL + assembly):** [MakerWorld](https://makerworld.com/en/models/2872376-esp32-plane-radar-live-ads-b-on-a-round-display#profileId-3207083) · **Firmware:** [Releases](https://github.com/MatixYo/ESP32-Plane-Radar/releases)
+**[Download firmware from this fork's GitHub Actions](https://github.com/ajh986/ESP32-Plane-Radar/actions)** · **[Original project by MatixYo](https://github.com/MatixYo/ESP32-Plane-Radar)** · **[3D-printed case on MakerWorld](https://makerworld.com/en/models/2872376-esp32-plane-radar-live-ads-b-on-a-round-display#profileId-3207083)**
 
-Firmware for an **ESP32-C3 Super Mini** and a **1.28″ round GC9A01** display (240×240). Shows a circular **ADS-B radar** around your configured location, with **WiFiManager** for first-time setup.
+A customised version of **ESP32 Plane Radar** for an **ESP32-C3 Super Mini** and a **1.28-inch, 240 × 240 GC9A01 round display**. It shows nearby aircraft on a circular radar, with multicoloured aircraft silhouettes, dedicated helicopter symbols, flight-route labels and a compact runway overlay.
 
-## What it does
+> **Firmware source:** This fork builds its own firmware. Do not download the upstream MatixYo release if you want the custom graphics and route features described here.
 
-1. **Wi‑Fi setup** (if needed) — captive portal on AP **`PlaneRadar-Setup`**
-2. **Radar** — live aircraft from [adsb.fi](https://opendata.adsb.fi/) on a sonar-style grid
+## What's different in this fork?
 
-After Wi‑Fi is saved, the device reconnects automatically; the radar runs in the main loop with periodic ADS-B updates (~5 s).
+- **Multicoloured aeroplane silhouettes:** heading-oriented, TechTalkies-inspired graphics, replacing the original simple red triangles.
+- **Helicopters:** smaller, yellow, heading-oriented symbols for recognised helicopter aircraft types, including the type observed for air-ambulance callsign HLE72.
+- **Flight routes:** looks up departure and destination airport codes using **ADSBdb** (for example, `GVA-MAN`).
+- **Less cluttered labels:** aeroplanes with a route show callsign and route, without altitude; aeroplanes without a route show callsign, type and altitude. Helicopters show callsign and altitude only.
+- **Responsive tracking:** flight-route lookups run in a separate FreeRTOS task so network lookups do not sit directly inside the aircraft fetch operation.
+- **Compact runway overlay:** runway graphics are approximately 30% shorter and airport labels approximately 25% smaller. Airport labels retain their **ICAO** codes (for example, `EGNX`).
+- **Original setup and controls retained:** Wi-Fi configuration, selectable radar range, runway visibility and other existing settings.
 
-## Controls (BOOT, GPIO 9, active LOW)
+## Get the firmware
 
-| Action | Effect |
-|--------|--------|
-| **Short tap** | Cycle range preset (5 → 10 → 15 → 25 km); saved to flash |
-| **Hold 3 s** | Clear Wi‑Fi, location, and units; reboot into setup portal |
+### Updating an already-working installation (preserves settings)
 
-During setup you can also hold BOOT at power-on to force a credential reset (same as the long press).
+This is the method used successfully for this fork's ESP32-C3 setup, **provided the existing device already uses the same partition layout**.
 
-## Wi‑Fi setup portal
+1. Open **[Actions for this repository](https://github.com/ajh986/ESP32-Plane-Radar/actions)**.
+2. Select the latest **successful (green tick)** build on `main`.
+3. Scroll to **Artifacts**, download the firmware artifact and unzip it.
+4. Locate **`firmware.bin`**.
+5. Connect the ESP32-C3 by USB and open the **[Espressif Web Flasher](https://espressif.github.io/esptool-js/)** in a compatible browser.
+6. Select **`firmware.bin`** and enter flash address **`0x10000`**.
+7. **Do not erase flash.** Flash the application and restart the board.
 
-**First-time setup** (no saved Wi‑Fi):
+**Important:** `firmware.bin` at `0x10000` is an **application-only update**, not a complete first-time installation. It is appropriate only when the bootloader, partition table and app offset already match this fork. The custom partition layout places the application at `0x10000`; do not use this procedure after changing partitions.
 
-1. Connect to **`PlaneRadar-Setup`**
-2. Open **`http://plane-radar.local`** (preferred) or **`http://192.168.4.1`** — both are shown on the yellow setup screen; captive portal may open automatically
-3. Set home Wi‑Fi, then save
+### Fresh installation / complete image
 
-**Reconfigure anytime** (after the device is on your network):
+A **merged firmware image** contains the bootloader, partition table and application and is flashed at **`0x0`**, not `0x10000`. If the workflow artifact includes a merged image, use that for a fresh installation with the appropriate ESP32-C3 flash configuration. A full installation may reset saved settings.
 
-1. Open **`http://plane-radar.local`** or **`http://<device-ip>`** (e.g. from your router or serial log at boot)
-2. Change Wi‑Fi, location, units, or runway overlay; save
-
-The same portal runs on the setup AP and on the device’s LAN IP while connected to Wi‑Fi. mDNS hostname is `plane-radar` → **plane-radar.local** (`kPortalHostname` in `config.h`). Some clients resolve `.local` slowly; use the IP if needed.
-
-**Custom fields** (stored in NVS):
-
-| Field | Purpose |
-|-------|---------|
-| **Latitude / Longitude** | Radar center and ADS-B query position (defaults in `config.h` until set) |
-| **Display distances in miles** | Ring scale label in **mi** instead of **km** (e.g. `6mi` vs `10km`) |
-| **Show airport runways** | Major-airport runway overlay on the radar (off to hide) |
-
-After a reset, the device reboots and shows the setup screen immediately (no “Connecting” loop on stale credentials).
-
-## Radar display
-
-### Grid
-
-- Dark blue background, subdued green rings and crosshairs
-- White **N / S / E / W** at the bezel; range label on the **east** spoke (ring 3 = ¾ of outer radius)
-- White center dot
-
-Layout and colors: `include/ui/radar_theme.h`.
-
-### Range presets
-
-| Ring 3 label | Outer radius (aircraft scale) |
-|------------|-------------------------------|
-| 5 km / 3 mi | ~6.7 km |
-| 10 km / 6 mi | ~13.3 km (default) |
-| 15 km / 9 mi | ~20 km |
-| 25 km / 16 mi | ~33.3 km |
-
-Preset and miles/km choice persist across reboot (`planeradar` NVS namespace).
-
-### Runways
-
-- Major airports from OurAirports (`large_airport`); all open runway strips in range (helipads excluded)
-- Teal runway lines with one ICAO label per airport (e.g. `KJFK`); toggle in the Wi‑Fi setup portal
-- Update the embedded list: `python3 scripts/build_large_airports.py`
-
-### Aircraft
-
-- **Inside the outer ring** — red heading triangle, magenta speed vector (clipped at the ring), callsign / type / altitude tags
-- **Outside the ring** (still within ADS-B fetch) — small **red dot on the screen rim** at the correct bearing (direction cue; not distance-accurate past the ring)
-- **Tags** — placed toward the **center**: west (left) → tag on the **right** of the symbol; east (right) → tag on the **left**
-
-As range decreases (or aircraft approach), targets move inward; beyond-ring dots become full symbols when they cross the outer ring.
-
-### ADS-B
-
-- Source: `https://opendata.adsb.fi/api/v3/`
-- Fetch radius: `ui::radar::fetchRadiusKm()` — scales with the active preset to roughly the screen edge (so rim dots have data)
-- Poll interval: `kAdsbFetchIntervalMs` (5 s) in `config.h`
-- Ground aircraft hidden by default (`kAdsbShowGroundAircraft`)
-
-## Configuration
-
-Edit **`include/config.h`** for hardware and behavior:
-
-| Area | Keys / notes |
-|------|----------------|
-| Portal | `kPortalApName`, `kPortalIp`, `kPortalHostname` / `kPortalHostUrl` (mDNS; needs `-DWM_MDNS` in `platformio.ini`) |
-| Wi‑Fi timing | connect attempts, reconnect grace, portal timeout (`0` = no timeout) |
-| BOOT | `kBootPin`, `kBootResetHoldMs`, `kBootTapMinMs` |
-| Display SPI | pins, `kDisplayInvert`, `kDisplayRgbOrder`, `kDisplaySpiWriteHz` |
-| Default location | `kDefaultRadarLat`, `kDefaultRadarLon` (until portal overrides) |
-| ADS-B | `kAdsbFetchIntervalMs`, `kAdsbShowGroundAircraft` |
-
-Range presets: `include/ui/radar_range.h` (`kRangePresets`).
-
-## Project layout
-
-```
-include/
-  config.h
-  hardware/
-    lgfx_config.hpp
-    display.h
-    display_font.h
-  data/
-    large_airports.h
-  ui/
-    radar_theme.h
-    radar_range.h
-    radar_display.h
-    runway_overlay.h
-    status_screens.h
-  services/
-    wifi_setup.h
-    radar_location.h
-    adsb_client.h
-data/
-  ui_font.vlw              — embedded smooth UI font (Noto Sans Bold)
-scripts/
-  build_large_airports.py
-src/
-  main.cpp
-  data/
-    large_airports_data.cpp
-  hardware/
-  ui/
-  services/
-```
-
-## Wiring (GC9A01 ↔ ESP32-C3 Super Mini)
-
-| Display | ESP32-C3 |
-|---------|----------|
-| VCC | 3V3 |
-| GND | GND |
-| RST | GPIO **0** |
-| CS | GPIO **1** |
-| DC | GPIO **10** |
-| SDA (MOSI) | GPIO **3** |
-| SCL (SCLK) | GPIO **4** |
-| BOOT (user) | GPIO **9** |
-
-## Build
-
-```bash
-pio run -t upload
-pio device monitor
-```
-
-- PlatformIO env: **`supermini`**
-- Serial: **115200** baud
-- USB CDC on boot enabled in `platformio.ini` for the Super Mini
-
-### Web-flashable release image
-
-Single `.bin` for [esptool-js](https://espressif.github.io/esptool-js/) and similar tools (ESP32-C3, 4 MB, flash at **0x0**):
-
-```bash
-chmod +x scripts/merge-firmware.sh   # once
-./scripts/merge-firmware.sh
-```
-
-Writes `release/plane-radar-merged.bin`. Skip rebuild if firmware is already built:
-
-```bash
-./scripts/merge-firmware.sh --no-build
-```
-
-Or via PlatformIO only (output: `.pio/build/supermini/firmware-merged.bin`):
+The original project documents local merged-image generation:
 
 ```bash
 pio run -e supermini
 pio run -t merge -e supermini
 ```
 
-Put the board in download mode (hold **BOOT**, tap **RESET**), then flash with Chrome/Edge over USB.
+Check the actual output filenames in the downloaded artifact before flashing. **Never flash an application-only `firmware.bin` at `0x0`, or a merged image at `0x10000`.**
 
-### CI and releases (GitHub Actions)
+> GitHub Actions artifacts may require you to sign in to GitHub and may expire. The latest successful build is the best place to obtain the current firmware; this fork's releases page should not be confused with upstream releases.
 
-| Workflow | When | Output |
-|----------|------|--------|
-| [Build](.github/workflows/build.yml) | Push / PR to `main` | Artifact `plane-radar-supermini` (merged + split `.bin` files, ~90 days) |
-| [Release](.github/workflows/release.yml) | Git tag `v*` (e.g. `v1.0.0`) | GitHub Release asset `plane-radar-v1.0.0.bin` + `.sha256` |
+## Hardware
 
-To ship a version users can download:
+| Component | Specification |
+|---|---|
+| Microcontroller | ESP32-C3 Super Mini |
+| Display | 1.28-inch round GC9A01, 240 × 240 |
+| Framework | Arduino / PlatformIO |
+| PlatformIO environment | `supermini` |
+| Graphics library | LovyanGFX |
+
+### Wiring (GC9A01 to ESP32-C3 Super Mini)
+
+| Display connection | ESP32-C3 |
+|---|---|
+| VCC | 3V3 |
+| GND | GND |
+| RST | GPIO 0 |
+| CS | GPIO 1 |
+| DC | GPIO 10 |
+| SDA / MOSI | GPIO 3 |
+| SCL / SCLK | GPIO 4 |
+| BOOT button | GPIO 9 |
+
+## First-time Wi-Fi and location setup
+
+1. Connect to the device's **`PlaneRadar-Setup`** Wi-Fi access point.
+2. Open **`http://plane-radar.local`** or **`http://192.168.4.1`** (the setup screen shows the available address).
+3. Enter your home Wi-Fi details and save.
+4. Set your radar centre latitude/longitude, units and runway overlay preference.
+
+To reconfigure later, visit `http://plane-radar.local` or the device's local IP address while connected to the same network. Settings are stored in non-volatile memory and were preserved during tested application-only firmware updates.
+
+## Controls
+
+| BOOT button (GPIO 9) | Action |
+|---|---|
+| Short press | Cycle the available radar range presets |
+| Hold approximately 3 seconds | Clear saved Wi-Fi/location settings and return to setup |
+
+**Caution:** Clearing settings is destructive. Holding BOOT during reset can also put the ESP32-C3 into download mode rather than normal operation.
+
+## Radar display
+
+### Aircraft and helicopter labels
+
+| Target | Symbol | Displayed text |
+|---|---|---|
+| Aeroplane with a route | Multicoloured, heading-oriented aeroplane | Callsign + `ORIGIN-DESTINATION` |
+| Aeroplane without a route | Multicoloured, heading-oriented aeroplane | Callsign + aircraft type + altitude |
+| Recognised helicopter | Small yellow, heading-oriented helicopter | Callsign + altitude |
+
+Helicopter recognition uses a list of aircraft type codes, so an unrecognised or missing type may still be displayed as an aeroplane. Aircraft outside the outer radar ring but inside the fetch area can appear as bearing dots at the rim.
+
+### Runways
+
+Major-airport runway data is embedded from **OurAirports**. Runway lines are displayed at their mapped location and orientation, with shortened visual length and smaller ICAO labels. Runway visibility can be changed in the settings portal.
+
+Airport database source: `include/data/large_airports.h` and generated `src/data/large_airports_data.cpp`. To regenerate the embedded airport data, use `scripts/build_large_airports.py`; do not manually edit the generated `.cpp` file.
+
+### Radar grid and ranges
+
+The original circular grid, cardinal labels, centre marker and selectable range presets remain. The display can be centred on another location using the Wi-Fi settings portal. The proposed dynamic map background **has not been implemented**.
+
+## Data sources and limitations
+
+- **Aircraft positions:** [adsb.fi](https://opendata.adsb.fi/).
+- **Flight-route lookup:** [ADSBdb](https://www.adsbdb.com/), queried by callsign.
+- **Runway data:** [OurAirports](https://ourairports.com/data/), embedded in the firmware.
+
+**Route accuracy:** ADSBdb can return missing, old or incorrect routes. For example, the radar displayed `ZRH-EDI` for `EZY47ED` when a flight-tracking service showed a Manchester-bound service. This is a limitation of route data, not evidence that the aircraft position is wrong. Route lookups are cached; successful lookups are cached for approximately **6 hours**, and unsuccessful ones retried after approximately **2 minutes**. No second route provider has been added.
+
+This is a hobby display, **not a navigation or safety-critical aviation instrument**.
+
+## Build from source
+
+Install [PlatformIO](https://platformio.org/) and build the ESP32-C3 environment:
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+pio run -e supermini
 ```
 
-The release workflow builds firmware in CI and attaches the merged image to the release. Download from **Releases** on GitHub, then flash at **0x0** (ESP32-C3, 4 MB).
+For a locally connected board, PlatformIO also supports:
 
-## Dependencies
+```bash
+pio run -e supermini -t upload
+pio device monitor
+```
 
-- [LovyanGFX](https://github.com/lovyan03/LovyanGFX)
-- [WiFiManager](https://github.com/tzapu/WiFiManager)
-- [ArduinoJson](https://github.com/bblanchon/ArduinoJson)
+Serial monitor: **115200 baud**. See `platformio.ini` and `partitions/plane_radar.csv` for the active build and flash layout.
+
+### Important files
+
+| File | Purpose |
+|---|---|
+| `include/config.h` | Core settings and hardware defaults |
+| `include/services/adsb_client.h` | Aircraft data structure |
+| `src/services/adsb_client.cpp` | ADS-B parsing, route lookups and caching |
+| `src/ui/radar_display.cpp` | Aircraft and helicopter symbols and labels |
+| `src/ui/runway_overlay.cpp` | Airport labels and runway overlay |
+| `src/main.cpp` | Main program and background tasks |
+| `include/ui/radar_theme.h` | Radar colours and display constants |
+| `include/ui/radar_range.h` | Radar range presets |
+| `scripts/build_large_airports.py` | Airport database generator |
+
+## Credits
+
+This project is based on **[MatixYo's ESP32-Plane-Radar](https://github.com/MatixYo/ESP32-Plane-Radar)**. The original design, Wi-Fi setup, radar display and hardware foundation belong to that project and its contributors. The multicolour aeroplane styling is inspired by TechTalkies flight-radar graphics. This fork adds its own aircraft display, helicopter and route-label changes.
+
+Other projects and services used include **LovyanGFX**, **WiFiManager**, **ArduinoJson**, **adsb.fi**, **ADSBdb** and **OurAirports**. Refer to the repository's `LICENSE` and the respective upstream licences and terms.
