@@ -1,6 +1,7 @@
 # ESP32 Plane Radar | Multicolour Aircraft & Helicopter Edition
 
-![Plane Radar](https://github.com/user-attachments/assets/716d0992-dab8-47ba-8f1a-2aec7f607419)
+<img width="3072" height="4080" alt="IMG_20270101_103229222" src="https://github.com/user-attachments/assets/ea57aae2-0d27-4185-b20a-21277eca667b" />
+
 
 **[Download firmware from this fork's GitHub Actions](https://github.com/ajh986/ESP32-Plane-Radar/actions)** · **[Original project by MatixYo](https://github.com/MatixYo/ESP32-Plane-Radar)** · **[3D-printed case on MakerWorld](https://makerworld.com/en/models/2872376-esp32-plane-radar-live-ads-b-on-a-round-display#profileId-3207083)**
 
