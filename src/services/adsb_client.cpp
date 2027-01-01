@@ -540,32 +540,7 @@ if (cached != nullptr && cached->valid) {
   }
 
   publish(parsed, n);
-  // Look up one uncached aircraft route per ADS-B update
-for (size_t i = 0; i < n; ++i) {
-  if (parsed[i].callsign[0] == '\0') {
-    continue;
-  }
-
-  // Skip aircraft with a cached route or a recent failed lookup
-RouteCacheEntry* cached = findCachedRoute(parsed[i].callsign);
-
-if (cached != nullptr) {
-  const unsigned long cacheTime =
-      cached->valid ? 21600000UL : 120000UL;
-
-  if (millis() - cached->lastLookup < cacheTime) {
-    continue;
-  }
-}
-
-  char route[12] = {};
-
-  getCachedFlightRoute(
-      parsed[i].callsign, route, sizeof(route));
-
-  // Only attempt one new lookup per update
-  break;
-}  
+  
   Serial.printf("adsb: %u aircraft\n", static_cast<unsigned>(n));
   return true;
 }
