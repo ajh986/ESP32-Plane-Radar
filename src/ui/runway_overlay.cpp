@@ -50,15 +50,19 @@ void initRunwayLabelStyle(lgfx::LGFXBase& gfx) {
     return;
   }
 
-  const int target = radar::kRunwayLabelHeightPx;
+  const int target = std::max(1,
+      static_cast<int>(radar::kRunwayLabelHeightPx * 0.75f));
+
   if (displayFontIsSmooth()) {
     s_runway_label_use_vlw = true;
     s_runway_label_vlw_size = findVlwSizeForHeight(gfx, target);
   } else {
-    s_runway_label_gfx = &fonts::FreeSansBold12pt7b;
+    s_runway_label_gfx = &fonts::FreeSansBold9pt7b;
     s_runway_label_use_vlw = false;
   }
+
   s_runway_label_ready = true;
+
 }
 
 void applyRunwayLabelStyle(lgfx::LGFXBase& gfx) {
@@ -190,7 +194,15 @@ bool drawRunwayLine(lgfx::LGFXBase& gfx, const data::large_airports::Runway& rw)
   int y1 = 0;
   latLonToScreen(le_lat, le_lon, &x0, &y0);
   latLonToScreen(he_lat, he_lon, &x1, &y1);
+// Shorten runway graphic to 70% of its original length
+const float midX = (x0 + x1) / 2.0f;
+const float midY = (y0 + y1) / 2.0f;
 
+x0 = static_cast<int>(lroundf(midX + (x0 - midX) * 0.7f));
+y0 = static_cast<int>(lroundf(midY + (y0 - midY) * 0.7f));
+
+x1 = static_cast<int>(lroundf(midX + (x1 - midX) * 0.7f));
+y1 = static_cast<int>(lroundf(midY + (y1 - midY) * 0.7f));
   if (!segmentIntersectsDisc(x0, y0, x1, y1)) {
     return false;
   }
@@ -243,7 +255,13 @@ void drawAirportLabel(lgfx::LGFXBase& gfx,
   int lx = 0;
   int ly = 0;
   offsetLabelFromCenter(ax, ay, &lx, &ly);
-  drawBoldRunwayLabel(gfx, ap.ident, lx, ly);
+  const char* label = ap.ident;
+
+if (strcmp(ap.ident, "EGNX") == 0) {
+  label = "EMA";
+}
+
+drawBoldRunwayLabel(gfx, label, lx, ly);
 }
 
 }  // namespace
