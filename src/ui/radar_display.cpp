@@ -416,6 +416,48 @@ void drawHeadingTriangle(int cx, int cy, float heading_deg, uint16_t color) {
       color);
 }
 
+void drawHelicopter(int cx, int cy, float heading_deg) {
+  constexpr uint16_t color = 0xFFE0;  // Yellow
+
+  const float rad = heading_deg * 0.01745329252f;
+  const float dx = sinf(rad);
+  const float dy = -cosf(rad);
+  const float px = -dy;
+  const float py = dx;
+
+  // Small helicopter body
+  s_draw->fillCircle(cx, cy, 2, color);
+
+  // Nose
+  s_draw->drawLine(
+      cx, cy,
+      static_cast<int>(lroundf(cx + dx * 4)),
+      static_cast<int>(lroundf(cy + dy * 4)),
+      color);
+
+  // Tail boom
+  const int tailX = static_cast<int>(lroundf(cx - dx * 5));
+  const int tailY = static_cast<int>(lroundf(cy - dy * 5));
+
+  s_draw->drawLine(cx, cy, tailX, tailY, color);
+
+  // Main rotor
+  s_draw->drawLine(
+      static_cast<int>(lroundf(cx + px * 5)),
+      static_cast<int>(lroundf(cy + py * 5)),
+      static_cast<int>(lroundf(cx - px * 5)),
+      static_cast<int>(lroundf(cy - py * 5)),
+      color);
+
+  // Tail rotor
+  s_draw->drawLine(
+      static_cast<int>(lroundf(tailX + px * 2)),
+      static_cast<int>(lroundf(tailY + py * 2)),
+      static_cast<int>(lroundf(tailX - px * 2)),
+      static_cast<int>(lroundf(tailY - py * 2)),
+      color);
+}
+
 void drawSpeedVector(int cx, int cy, float heading_deg, float track_deg,
                      float gs_knots, uint16_t color) {
   const int len = speedLineLengthPx(gs_knots);
