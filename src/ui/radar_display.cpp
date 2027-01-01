@@ -416,6 +416,19 @@ void drawHeadingTriangle(int cx, int cy, float heading_deg, uint16_t color) {
       color);
 }
 
+bool isHelicopter(const services::adsb::Aircraft& plane) {
+  const char* t = plane.type;
+
+  return strcmp(t, "EC35") == 0 ||
+         strcmp(t, "EC45") == 0 ||
+         strcmp(t, "A109") == 0 ||
+         strcmp(t, "R44") == 0 ||
+         strcmp(t, "R22") == 0 ||
+         strcmp(t, "B06") == 0 ||
+         strcmp(t, "S76") == 0 ||
+         strcmp(t, "AS50") == 0;
+}
+
 void drawHelicopter(int cx, int cy, float heading_deg) {
   constexpr uint16_t color = 0xFFE0;  // Yellow
 
@@ -547,17 +560,32 @@ void drawAircraftTag(int x, int y, const services::adsb::Aircraft& plane) {
   }
   ly += line_h;
 
-  if (plane.route[0] != '\0') {
-  s_draw->setTextColor(radar::kColorTagType, radar::kColorBackground);
+  if (isHelicopter(plane)) {
+  // Helicopters: altitude instead of route or type
+  if (plane.alt[0] != '\0') {
+    s_draw->setTextColor(radar::kColorTagAltitude,
+                         radar::kColorBackground);
+    s_draw->drawString(plane.alt, anchor_x, ly);
+  }
+} else if (plane.route[0] != '\0') {
+  s_draw->setTextColor(radar::kColorTagType,
+                       radar::kColorBackground);
   s_draw->drawString(plane.route, anchor_x, ly);
 } else if (plane.type[0] != '\0') {
-  s_draw->setTextColor(radar::kColorTagType, radar::kColorBackground);
-  s_draw->drawString(plane.type, anchor_x, ly);
+  s_draw->setTextColor(radar::kColorTagType,
+                       radar::kColorBackground);
+ s_draw->drawString(plane.type, anchor_x, ly);
 }
-  ly += line_h;
 
-  if (plane.route[0] == '\0' && plane.alt[0] != '\0') {
-  s_draw->setTextColor(radar::kColorTagAltitude, radar::kColorBackground);
+ly += line_h;
+
+// Aeroplanes without routes: show altitude
+// Helicopters already show altitude above
+if (!isHelicopter(plane) &&
+    plane.route[0] == '\0' &&
+    plane.alt[0] != '\0') {
+  s_draw->setTextColor(radar::kColorTagAltitude,
+                       radar::kColorBackground);
   s_draw->drawString(plane.alt, anchor_x, ly);
 }
 }
@@ -672,7 +700,11 @@ const uint16_t aircraftColours[] = {
 
 const uint16_t colour = aircraftColours[i % 8];
 
-drawHeadingTriangle(x, y, planes[i].nose_deg, colour);
+if (isHelicopter(planes[i])) {
+  drawHelicopter(x, y, planes[i].nose_deg);
+} else {
+  drawHeadingTriangle(x, y, planes[i].nose_deg, colour);
+}
   }
   for (size_t d = 0; d < draw_count; ++d) {
     const size_t i = items[d].index;
