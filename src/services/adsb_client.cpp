@@ -84,19 +84,32 @@ struct RouteCacheEntry {
 
 RouteCacheEntry routeCache[kRouteCacheSize] = {};
 size_t nextRouteCacheSlot = 0;
-// Find a previously cached flight route
-RouteCacheEntry* findCachedRoute(const char* callsign) {
-  if (callsign == nullptr || callsign[0] == '\0') {
-    return nullptr;
+// Separate mutex protecting the route cache.
+// Never hold this mutex during an HTTPS request.
+SemaphoreHandle_t s_route_mutex = nullptr;
+
+// Find a cached route and return a safe copy
+bool findCachedRoute(const char* callsign, RouteCacheEntry* result) {
+  if (callsign == nullptr || callsign[0] == '\0' ||
+      result == nullptr || s_route_mutex == nullptr) {
+    return false;
   }
+
+  xSemaphoreTake(s_route_mutex, portMAX_DELAY);
+
+  bool found = false;
 
   for (size_t i = 0; i < kRouteCacheSize; ++i) {
     if (strcmp(routeCache[i].callsign, callsign) == 0) {
-      return &routeCache[i];
+      *result = routeCache[i];
+      found = true;
+      break;
     }
   }
 
-  return nullptr;
+  xSemaphoreGive(s_route_mutex);
+
+  return found;
 }
 
 // Retrieve a flight route, using cached information when available
@@ -112,25 +125,41 @@ bool getCachedFlightRoute(const char* callsign, char* route,
     return false;
   }
 
-  const unsigned long now = millis();
+  RouteCacheEntry cachedEntry = {};
+  bool hasCachedEntry = findCachedRoute(callsign, &cachedEntry);
 
-  RouteCacheEntry* entry = findCachedRoute(callsign);
-
-  if (entry != nullptr) {
+  if (hasCachedEntry) {
     const unsigned long cacheTime =
-        entry->valid ? 21600000UL : 120000UL;
+        cachedEntry.valid ? 21600000UL : 120000UL;
 
-    if (now - entry->lastLookup < cacheTime) {
-      if (entry->valid) {
-        snprintf(route, routeSize, "%s", entry->route);
+    if (millis() - cachedEntry.lastLookup < cacheTime) {
+      if (cachedEntry.valid) {
+        snprintf(route, routeSize, "%s", cachedEntry.route);
       }
-      return entry->valid;
+      return cachedEntry.valid;
     }
   }
 
+  // Make HTTPS request without holding the mutex
   char newRoute[12] = {};
   const bool success =
       lookupFlightRoute(callsign, newRoute, sizeof(newRoute));
+
+  // Lock cache before modifying it
+  if (s_route_mutex == nullptr) {
+    return false;
+  }
+
+  xSemaphoreTake(s_route_mutex, portMAX_DELAY);
+
+  RouteCacheEntry* entry = nullptr;
+
+  for (size_t i = 0; i < kRouteCacheSize; ++i) {
+    if (strcmp(routeCache[i].callsign, callsign) == 0) {
+      entry = &routeCache[i];
+      break;
+    }
+  }
 
   if (entry == nullptr) {
     entry = &routeCache[nextRouteCacheSlot];
@@ -152,9 +181,12 @@ bool getCachedFlightRoute(const char* callsign, char* route,
     entry->route[0] = '\0';
   }
 
+  xSemaphoreGive(s_route_mutex);
+
   return success;
 }
-constexpr char kApiBase[] = "https://opendata.adsb.fi/api/v3/lat/";
+constexpr char kApiBase[] =
+    "https://opendata.adsb.fi/api/v3/lat/";
 constexpr float kKmPerNm = 1.852f;
 constexpr int kConnectTimeoutMs = 5000;  // TLS handshake needs room
 constexpr unsigned long kRequestTimeoutMs = 6000;
@@ -384,6 +416,10 @@ void init() {
   if (s_mutex == nullptr) {
     s_mutex = xSemaphoreCreateMutex();
   }
+
+  if (s_route_mutex == nullptr) {
+    s_route_mutex = xSemaphoreCreateMutex();
+  }
 }
 
 void setPollFn(PollFn fn) { s_poll_fn = fn; }
@@ -526,15 +562,15 @@ bool fetchUpdate(double center_lat, double center_lon, float fetch_radius_km) {
 parsed[n].route[0] = '\0';
 
 // Use an existing cached route if available
-RouteCacheEntry* cached =
-    findCachedRoute(parsed[n].callsign);
+// Get a thread-safe copy of the cached route
+RouteCacheEntry cached = {};
 
-if (cached != nullptr && cached->valid) {
+if (findCachedRoute(parsed[n].callsign, &cached) &&
+    cached.valid) {
   snprintf(parsed[n].route,
            sizeof(parsed[n].route),
-           "%s", cached->route);
+           "%s", cached.route);
 }
-
 ++n;
     }
   }
@@ -565,17 +601,17 @@ void processRouteLookup() {
       continue;
     }
 
-    RouteCacheEntry* cached =
-        findCachedRoute(planes[i].callsign);
+    // Check the route cache safely
+RouteCacheEntry cached = {};
 
-    if (cached != nullptr) {
-      const unsigned long cacheTime =
-          cached->valid ? 21600000UL : 120000UL;
+if (findCachedRoute(planes[i].callsign, &cached)) {
+  const unsigned long cacheTime =
+      cached.valid ? 21600000UL : 120000UL;
 
-      if (millis() - cached->lastLookup < cacheTime) {
-        continue;
-      }
-    }
+  if (millis() - cached.lastLookup < cacheTime) {
+    continue;
+  }
+}
 
     snprintf(callsign, sizeof(callsign),
              "%s", planes[i].callsign);
